@@ -101,8 +101,14 @@ def test_redirect_handler_rejects_redirects() -> None:
     opener = getattr(client, "_opener")
     handler = next(item for item in opener.handlers if type(item).__name__ == "_NoRedirect")
     request = Request("https://example.com", headers={"Authorization": "Bearer secret-token"})
-    assert handler.redirect_request(request, None, 302, "Found", {}, "https://other.example") is None
-
+    assert handler.redirect_request(
+        request,
+        None,
+        302,
+        "Found",
+        {},
+        "https://other.example",
+    ) is None
 
 @pytest.mark.parametrize("url,token,timeout", [
     ("https://user:password@example.com", "token", 1),
