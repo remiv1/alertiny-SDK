@@ -112,11 +112,10 @@ jobs:
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: Comparer la version JavaScript publiée
         id: package
-        run: node ../.github/scripts/package-version.cjs
+        run: node ../.github/scripts/npm-package-version.cjs
         env:
-          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
-          PACKAGE_TYPE: npm
-          PACKAGE_NAME: alertiny
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_NAME: '@remiv1/alertiny'
           VERSION: ${{ steps.version.outputs.version }}
       - name: Publier le SDK JavaScript
         if: steps.package.outputs.publish == 'true'
