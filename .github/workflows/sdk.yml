@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - '**'
-    tags:
-      - 'java-v*'
-      - 'javascript-v*'
   pull_request:
 
 permissions:
@@ -16,8 +13,8 @@ jobs:
   test-java:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -30,8 +27,8 @@ jobs:
       run:
         working-directory: javascript
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '18'
       - name: Installer les dépendances
@@ -40,37 +37,55 @@ jobs:
         run: npm test
 
   publish-java:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/java-v')
-    needs: [test-java, test-javascript]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test-java]
     runs-on: ubuntu-latest
+    concurrency:
+      group: sdk-java-${{ github.repository }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           server-id: github
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
       - name: Vérifier la version Java
-        env:
-          TAG: ${{ github.ref_name }}
+        id: version
         run: |
           version=$(mvn --batch-mode -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)
-          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || [[ "$TAG" != "java-v$version" ]]; then
-            printf 'Version Java ou tag invalide : version=%s, tag=%s\n' "$version" "$TAG" >&2
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            printf 'Version Java invalide : %s\n' "$version" >&2
             exit 1
           fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Comparer la version Java publiée
+        id: package
+        run: node .github/scripts/package-version.cjs
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+          PACKAGE_TYPE: maven
+          PACKAGE_NAME: io.alertiny.alertiny-sdk
+          VERSION: ${{ steps.version.outputs.version }}
       - name: Publier le SDK Java
+        if: steps.package.outputs.publish == 'true'
         run: mvn --batch-mode -f java/pom.xml deploy
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   publish-javascript:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/javascript-v')
-    needs: [test-java, test-javascript]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test-javascript]
     runs-on: ubuntu-latest
+    concurrency:
+      group: sdk-javascript-${{ github.repository }}
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: javascript
@@ -78,24 +93,33 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '18'
           registry-url: https://npm.pkg.github.com
           scope: '@remiv1'
       - name: Vérifier la version JavaScript
-        env:
-          TAG: ${{ github.ref_name }}
+        id: version
         run: |
           version=$(node -p "require('./package.json').version")
           lock_version=$(node -p "require('./package-lock.json').version")
           lock_package_version=$(node -p "require('./package-lock.json').packages[''].version")
-          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || [[ "$TAG" != "javascript-v$version" ]] || [[ "$lock_version" != "$version" ]] || [[ "$lock_package_version" != "$version" ]]; then
-            printf 'Version JavaScript, verrouillage ou tag invalide : version=%s, tag=%s\n' "$version" "$TAG" >&2
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || [[ "$lock_version" != "$version" ]] || [[ "$lock_package_version" != "$version" ]]; then
+            printf 'Version JavaScript ou verrouillage invalide : %s\n' "$version" >&2
             exit 1
           fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Comparer la version JavaScript publiée
+        id: package
+        run: node ../.github/scripts/package-version.cjs
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+          PACKAGE_TYPE: npm
+          PACKAGE_NAME: alertiny
+          VERSION: ${{ steps.version.outputs.version }}
       - name: Publier le SDK JavaScript
+        if: steps.package.outputs.publish == 'true'
         run: |
           cp ../LICENSE LICENSE
           npm publish
