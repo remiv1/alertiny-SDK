@@ -1,12 +1,20 @@
 {
-  "name": "@alertiny/sdk",
+  "name": "@remiv1/alertiny",
   "version": "0.1.0",
   "description": "Client Node.js pour l'API Alertiny",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/remiv1/alertiny-SDK.git",
+    "directory": "javascript"
+  },
+  "publishConfig": { "registry": "https://npm.pkg.github.com" },
   "type": "module",
   "main": "./src/index.js",
+  "types": "./src/index.d.ts",
   "exports": "./src/index.js",
   "files": ["src"],
   "engines": { "node": ">=18" },
-  "scripts": { "test": "node --test" }
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "c8": "9.1.0" }
 }

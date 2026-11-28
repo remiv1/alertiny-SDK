@@ -16,6 +16,25 @@ export class AlertinyNetworkError extends AlertinyError {
   }
 }
 
+export class Recipient {
+  constructor(email) { this.email = email; }
+}
+
+export class JinjaValue {
+  constructor(key, value) { this.key = key; this.value = value; }
+}
+
+export class MailRequest {
+  constructor({ sender, template, jinja_values, recipient, subject = null, attachments = [] }) {
+    this.sender = sender;
+    this.template = template;
+    this.jinja_values = jinja_values;
+    this.recipient = recipient;
+    this.subject = subject;
+    this.attachments = attachments;
+  }
+}
+
 function redact(value, token) {
   if (typeof value === 'string') return value.split(token).join('[REDACTED]');
   if (Array.isArray(value)) return value.map(item => redact(item, token));
@@ -51,13 +70,14 @@ export class AlertinyClient {
     this.#fetch = fetchImpl;
   }
 
-  async #request(method, path, payload) {
-    const headers = { Authorization: `Bearer ${this.#token}`, Accept: 'application/json' };
+  async #request(method, path, payload, authenticated = true) {
+    const headers = { Accept: 'application/json' };
+    if (authenticated) headers.Authorization = `Bearer ${this.#token}`;
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.#timeoutMs);
     try {
-      const response = await this.#fetch(`${this.#baseUrl}/api/v1/mails${path}`, {
+      const response = await this.#fetch(`${this.#baseUrl}${path}`, {
         method, headers, body: payload === undefined ? undefined : JSON.stringify(payload),
         redirect: 'manual', signal: controller.signal,
       });
@@ -81,9 +101,14 @@ export class AlertinyClient {
     }
   }
 
-  createMail(payload) { return this.#request('POST', '/', payload); }
-  listMails() { return this.#request('GET', '/'); }
-  getMail(id) { return this.#request('GET', `/${encodeURIComponent(id)}`); }
-  retryMail(id) { return this.#request('POST', `/${encodeURIComponent(id)}/retry`); }
-  processMail(id) { return this.#request('PUT', `/send/${encodeURIComponent(id)}`); }
+  createMail(payload) { return this.#request('POST', '/api/v1/mails/', payload); }
+  sendMail(payload) { return this.#request('POST', '/api/v1/mails/send', payload); }
+  listMails() { return this.#request('GET', '/api/v1/mails/'); }
+  getMail(id) { return this.#request('GET', `/api/v1/mails/${encodeURIComponent(id)}`); }
+  retryMail(id) { return this.#request('POST', `/api/v1/mails/${encodeURIComponent(id)}/retry`); }
+  processMail(id) { return this.#request('PUT', `/api/v1/mails/send/${encodeURIComponent(id)}`); }
+  getConfig() { return this.#request('GET', '/api/v1/config'); }
+  listTemplates() { return this.#request('GET', '/api/v1/config/templates'); }
+  getTemplate(name) { return this.#request('GET', `/api/v1/config/templates/${encodeURIComponent(name)}`); }
+  getHealth() { return this.#request('GET', '/health', undefined, false); }
 }

@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "alertiny-sdk"
+name = "alertiny"
 version = "0.1.0"
 description = "Client Python pour l'API Alertiny"
 readme = "README.md"
@@ -14,4 +14,4 @@ license = "Apache-2.0"
 where = ["src"]
 
 [tool.setuptools.package-data]
-alertiny_sdk = ["py.typed"]
+alertiny_sdk = ["py.typed", "*.pyi"]

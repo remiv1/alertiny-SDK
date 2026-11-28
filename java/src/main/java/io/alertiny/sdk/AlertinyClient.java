@@ -16,6 +16,8 @@ import java.time.Duration;
 import java.util.Objects;
 
 public final class AlertinyClient {
+    @SuppressWarnings("java:S1075")
+    private static final String MAILS_PATH = "/api/v1/mails/";
     private final String baseUrl;
     private final String token;
     private final Duration timeout;
@@ -72,12 +74,17 @@ public final class AlertinyClient {
     }
 
     private JsonNode request(String method, String path, JsonNode payload) {
+        return request(method, path, payload, true);
+    }
+
+    private JsonNode request(String method, String path, JsonNode payload, boolean authenticated) {
         try {
             HttpRequest.BodyPublisher body = payload == null ? HttpRequest.BodyPublishers.noBody()
                     : HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload));
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + "/api/v1/mails" + path))
-                    .timeout(timeout).header("Authorization", "Bearer " + token)
+                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                    .timeout(timeout)
                     .header("Accept", "application/json").method(method, body);
+                if (authenticated) builder.header("Authorization", "Bearer " + token);
             if (payload != null) builder.header("Content-Type", "application/json");
             WireResponse response = transport.send(builder.build());
             return parseResponse(response);
@@ -129,9 +136,23 @@ public final class AlertinyClient {
         return URLEncoder.encode(mailId, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    public JsonNode createMail(JsonNode payload) { return request("POST", "/", payload); }
-    public JsonNode listMails() { return request("GET", "/", null); }
-    public JsonNode getMail(String mailId) { return request("GET", "/" + encode(mailId), null); }
-    public JsonNode retryMail(String mailId) { return request("POST", "/" + encode(mailId) + "/retry", null); }
-    public JsonNode processMail(String mailId) { return request("PUT", "/send/" + encode(mailId), null); }
+    public JsonNode createMail(JsonNode payload) { return request("POST", MAILS_PATH, payload); }
+    public JsonNode createMail(Object payload) { return createMail(mailRequest(payload)); }
+    public JsonNode sendMail(JsonNode payload) { return request("POST", MAILS_PATH + "send", payload); }
+    public JsonNode sendMail(Object payload) { return sendMail(mailRequest(payload)); }
+    public JsonNode listMails() { return request("GET", MAILS_PATH, null); }
+    public JsonNode getMail(String mailId) { return request("GET", MAILS_PATH + encode(mailId), null); }
+    public JsonNode retryMail(String mailId) { return request("POST", MAILS_PATH + encode(mailId) + "/retry", null); }
+    public JsonNode processMail(String mailId) { return request("PUT", MAILS_PATH + "send/" + encode(mailId), null); }
+    public JsonNode getConfig() { return request("GET", "/api/v1/config", null); }
+    public JsonNode listTemplates() { return request("GET", "/api/v1/config/templates", null); }
+    public JsonNode getTemplate(String name) { return request("GET", "/api/v1/config/templates/" + encode(name), null); }
+    public JsonNode getHealth() { return request("GET", "/health", null, false); }
+
+    private JsonNode mailRequest(Object payload) {
+        if (!(payload instanceof MailRequest)) {
+            throw new IllegalArgumentException("Expected a MailRequest");
+        }
+        return mapper.valueToTree(payload);
+    }
 }
