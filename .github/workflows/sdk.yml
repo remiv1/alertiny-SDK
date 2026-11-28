@@ -53,9 +53,6 @@ jobs:
           distribution: temurin
           java-version: '17'
           server-id: github
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
       - name: Vérifier la version Java
         id: version
         run: |
@@ -67,11 +64,9 @@ jobs:
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: Comparer la version Java publiée
         id: package
-        run: node .github/scripts/package-version.cjs
+        run: python3 .github/scripts/maven-package-version.py
         env:
-          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
-          PACKAGE_TYPE: maven
-          PACKAGE_NAME: io.alertiny.alertiny-sdk
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
       - name: Publier le SDK Java
         if: steps.package.outputs.publish == 'true'
